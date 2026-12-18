@@ -8,41 +8,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
-        include:
-          - os: macos-15-intel
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
-    env:
-      TEST_PACKAGED: "1"
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest -v
-      - name: Build standalone helper
-        run: |
-          python -m pip install pyinstaller==6.22.3
-          python -m PyInstaller --clean --onefile --name SpotiFLAC-Bridge bridge.py
+      - run: node --check spotiflac-next.js
       - run: python -m pip install playwright
       - run: python -m playwright install chromium
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y xvfb xdotool openbox
-      - if: runner.os == 'Windows'
-        shell: powershell
-        run: ./tests/windows.ps1
-      - if: runner.os == 'macOS'
-        run: python tests/mac.py
-      - if: runner.os != 'Linux'
-        run: python tests/desktop.py
-      - if: runner.os == 'Linux'
-        run: xvfb-run -a sh -c 'openbox & sleep 1; python tests/desktop.py'
-      - name: Package verified helper
-        run: python tests/package.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: helper-${{ matrix.os }}
-          path: dist/*.zip
-          if-no-files-found: error
+      - run: python tests/desktop.py

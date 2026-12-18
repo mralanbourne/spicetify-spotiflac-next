@@ -1,6 +1,6 @@
 // NAME: SpotiFLAC Next Launcher
 // AUTHOR: mralanbourne
-// DESCRIPTION: Open Spotify tracks and albums in SpotiFLAC Next.
+// DESCRIPTION: Copy or drag exact Spotify track and album links for SpotBye.
 
 (function start() {
   const S = window.Spicetify;
@@ -25,7 +25,7 @@
       color:white;background:#101014db;box-shadow:0 2px 6px #0005}
     button.sfn:is(:hover,:focus-visible,:disabled) {color:#ff728f;background:#491d2c}
     button.sfn:focus-visible {outline:2px solid currentColor;outline-offset:2px}
-    button.sfn:disabled {cursor:progress}
+    button.sfn[draggable=true] {user-select:none; -webkit-user-drag:element}
   `;
   document.head.append(style);
 
@@ -63,43 +63,29 @@
 
   const de = (S.Locale?.getLocale?.() || navigator.language || "").startsWith("de");
   const tr = (german, english) => de ? german : english;
-  const openLabel = tr("In SpotiFLAC Next öffnen", "Open in SpotiFLAC Next");
+  const copyLabel = tr("Link für SpotBye kopieren", "Copy link for SpotBye");
 
-  async function copyLink(url, fallback) {
+  async function copyLink(url) {
+    if (!url) return S.showNotification(tr("Spotify-Link nicht verfügbar.", "Spotify link unavailable."), true);
+    const album = url.includes("/album/");
     try {
-      if (S.Platform.ClipboardAPI?.copy) await S.Platform.ClipboardAPI.copy(url);
-      else await navigator.clipboard.writeText(url);
-      S.showNotification(fallback
-        ? tr("Übergabe nicht möglich. Link kopiert. In SpotiFLAC Next einfügen.",
-             "Bridge unavailable. Link copied. Paste it in SpotiFLAC Next.")
-        : tr("Spotify-Link kopiert.", "Spotify link copied."));
+      const clipboard = S.Platform.ClipboardAPI;
+      if (typeof clipboard?.copy === "function") {
+        try {
+          await clipboard.copy(url);
+        } catch {
+          await navigator.clipboard.writeText(url);
+        }
+      } else {
+        await navigator.clipboard.writeText(url);
+      }
     } catch {
-      S.showNotification(tr("Link konnte nicht kopiert werden.", "Couldn't copy the link."), true);
+      return S.showNotification(tr("Link konnte nicht kopiert werden.", "Couldn't copy the link."), true);
     }
-  }
-
-  let pending = false;
-  async function send(query, button, copyOnly = false) {
-    if (pending) return;
-    if (!query) return S.showNotification(tr("Spotify-Link nicht verfügbar.", "Spotify link unavailable."), true);
-    if (copyOnly) return copyLink(query, false);
-    pending = true;
-    if (button) button.disabled = true;
-    try {
-      const res = await fetch("http://127.0.0.1:47291/open", {
-        method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({query}), signal:AbortSignal.timeout(25000)
-      });
-      const result = await res.json();
-      if (res.status === 409) return S.showNotification(tr("Übergabe läuft bereits.", "Already opening a link."));
-      if (!res.ok || !result.ok) throw new Error(result.error || res.status);
-    } catch (e) {
-      console.error("[SpotiFLAC Next]",e);
-      await copyLink(query, true);
-    } finally {
-      if (button) button.disabled = false;
-      pending = false;
-    }
+    S.showNotification(tr(
+      (album ? "Albumlink" : "Titellink") + " kopiert. In SpotBye einfügen und Enter drücken.",
+      (album ? "Album" : "Track") + " link copied. Paste in SpotBye and press Enter."
+    ));
   }
 
   function mount(host, kind, resolve) {
@@ -108,12 +94,23 @@
     const url = resolve();
     if (!url) return prev?.remove();
     const album = url.includes("/album/");
-    const label = tr((album ? "Ganzes Album" : "Titel") + " in SpotiFLAC Next öffnen",
-                     "Open " + (album ? "full album" : "track") + " in SpotiFLAC Next");
+    const label = tr((album ? "Albumlink" : "Titellink") + " für SpotBye kopieren oder ziehen",
+                     "Copy or drag " + (album ? "album" : "track") + " link for SpotBye");
     if (prev?.title === label) return;
     prev?.remove();
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.draggable = true;
+    btn.addEventListener("dragstart", event => {
+      event.stopPropagation();
+      const url = resolve();
+      if (!url || !event.dataTransfer) return event.preventDefault();
+      event.dataTransfer.clearData();
+      event.dataTransfer.effectAllowed = "copy";
+      event.dataTransfer.setData("text/plain", url);
+      event.dataTransfer.setData("text/uri-list", url);
+    });
+    btn.addEventListener("dragend", event => event.stopPropagation());
     btn.className = "sfn sfn-" + kind;
     btn.title = label;
     btn.setAttribute("aria-label", label);
@@ -123,7 +120,7 @@
     btn.addEventListener("click", e => {
       e.preventDefault();
       e.stopPropagation();
-      send(resolve(), btn, e.shiftKey);
+      copyLink(resolve());
     });
     if (kind === "row") host.prepend(btn);
     else host.append(btn);
@@ -157,7 +154,7 @@
   S.Player.addEventListener("songchange", schedule);
   schedule();
   if (S.ContextMenu?.Item) new S.ContextMenu.Item(
-    openLabel, uris => send(link(uris[0])),
-    uris => uris.length === 1 && !!link(uris[0]), "external-link"
+    copyLabel, uris => copyLink(link(uris[0])),
+    uris => uris.length === 1 && !!link(uris[0]), "copy"
   ).register();
 })();

@@ -1,6 +1,6 @@
 {
   "name": "SpotiFLAC Next Launcher",
-  "description": "Open tracks and full albums in SpotiFLAC Next with a local bridge, or copy their links without setup.",
+  "description": "Copy or drag track and full album links for SpotBye (SpotiFLAC Next). No companion app required.",
   "preview": "preview.png",
   "main": "spotiflac-next.js",
   "readme": "README.md",

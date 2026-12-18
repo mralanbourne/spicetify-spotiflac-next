@@ -1,97 +1,69 @@
-"""Browser -> production bridge -> native test receiver, on disposable CI runners only."""
+"""Check the exact Marketplace entry point against a desktop DOM fixture."""
 import json
 import os
 from pathlib import Path
-import subprocess
-import sys
-import time
-from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
-if os.getenv("CI") != "true":
-    sys.exit("Only run in a disposable desktop session.")
-root = Path.cwd()
-results = root / "received.txt"
-results.write_text("")
-env = dict(os.environ, SFN_RESULTS=str(results))
-receiver = None
-if sys.platform == "win32":
-    env["SPOTIFLAC_APP"] = str(root / "SpotBye.exe")
-elif sys.platform == "darwin":
-    # Hosted macOS runners cannot grant Accessibility. Use the supported
-    # native URL receiver mode and separately compile the keyboard adapter.
-    handler = root / "handler.sh"
-    handler.write_text('#!/bin/sh\necho "$1" >> "$SFN_RESULTS"\n')
-    handler.chmod(0o700)
-    env["SPOTIFLAC_HANDLER"] = str(handler)
-else:
-    env.pop("NIRI_SOCKET", None)
-    env.pop("WAYLAND_DISPLAY", None)
-    receiver = subprocess.Popen([sys.executable, "tests/linux.py"], env=env)
-
-binary = root / "dist" / ("SpotiFLAC-Bridge.exe" if sys.platform == "win32" else "SpotiFLAC-Bridge")
-command = [str(binary)] if os.getenv("TEST_PACKAGED") else [sys.executable, "bridge.py"]
-print("Testing", command)
-service = subprocess.Popen(command, env=env)
-try:
-    for _ in range(150):
-        if service.poll() is not None:
-            raise RuntimeError("bridge stopped")
-        try:
-            with urlopen("http://127.0.0.1:47291/health", timeout=1) as r:
-                assert json.load(r)["ok"]
-                break
-        except OSError:
-            time.sleep(.1)
-    else:
-        raise TimeoutError("bridge unavailable")
-    manifest = json.loads(Path("manifest.json").read_text())
-    assert Path(manifest["preview"]).is_file() and Path(manifest["readme"]).is_file()
-    track = "4cOdK2wGLETKBW3PvgPWqT"
-    album = "4aawyAB9vmqN3uQ7FjRGTy"
-    base = "https://open.spotify.com/"
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("TEST_CHROME") or None)
-        page = browser.new_page()
-        # Model the desktop client allowing local links, scoped to this disposable page.
-        page.context.grant_permissions(["local-network-access"], origin="https://xpui.app.spotify.com")
-        page.on("console", lambda msg: print(msg.text))
-        page.on("pageerror", lambda err: print(err))
-        page.route("https://xpui.app.spotify.com/**", lambda route: route.fulfill(
-            content_type="text/html", body=f"""
-            <main><div data-testid="action-bar-row"></div>
-            <div data-testid="tracklist-row"><a href="/track/{track}">Song</a><div></div></div>
-            <div class="main-nowPlayingWidget-nowPlaying"></div></main>"""))
-        page.goto("https://xpui.app.spotify.com/")
-        page.evaluate("""([track,album]) => {
-          window.Spicetify = {
-            Platform:{History:{location:{pathname:'/album/'+album},listen(){}},
-              ClipboardAPI:{copy: url=>window.copied=url}},
-            Player:{data:{item:{uri:'spotify:track:'+track}},addEventListener(){}},
-            showNotification:console.log
-          }
-        }""", [track, album])
-        for _ in range(2):
-            page.add_script_tag(path=manifest["main"])
-        page.locator(".sfn-player").click(modifiers=["Shift"])
-        assert page.evaluate("window.copied") == base + "track/" + track
-        expected = []
-        for selector, path in [(".sfn-row", "track/" + track), (".sfn-page", "album/" + album)]:
-            with page.expect_response(lambda r: r.url.endswith("/open") and r.request.method == "POST") as response:
-                page.locator(selector).click()
-            assert response.value.ok, response.value.text()
-            expected.append(base + path)
-            for _ in range(50):
-                if results.read_text().splitlines() == expected:
-                    break
-                time.sleep(.1)
-            assert results.read_text().splitlines() == expected, results.read_text()
-            print("Received", expected[-1])
-        browser.close()
-finally:
-    service.terminate()
-    service.wait()
-    if receiver:
-        receiver.terminate()
-        receiver.wait()
+manifest = json.loads(Path("manifest.json").read_text())
+for key in ("main", "readme", "preview"):
+    assert Path(manifest[key]).is_file()
+track = "4cOdK2wGLETKBW3PvgPWqT"
+album = "4aawyAB9vmqN3uQ7FjRGTy"
+base = "https://open.spotify.com/"
+origin = "https://xpui.app.spotify.com"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("TEST_CHROME") or None)
+    page = browser.new_page()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
+    errors, requests = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route(origin + "/**", lambda route: route.fulfill(
+        content_type="text/html", body=f"""
+        <main><div data-testid="action-bar-row"></div>
+        <div data-testid="tracklist-row" draggable="true"><a href="/track/{track}">Song</a><div></div></div>
+        <div data-testid="tracklist-row"><a href="/episode/{track}">Episode</a><div></div></div>
+        <div class="main-nowPlayingWidget-nowPlaying"></div>
+        <div class="main-card-card"><a href="/album/{album}">Album</a></div>
+        <textarea style="margin:100px;height:80px;width:550px"></textarea></main>"""))
+    page.goto(origin + "/")
+    page.on("request", lambda r: requests.append(r.url))
+    page.evaluate("""([track,album]) => {
+      window.Spicetify = {
+        Platform:{History:{location:{pathname:'/album/'+album},listen(fn){window.navigate=fn}}},
+        Player:{data:{item:{uri:'spotify:track:'+track}},addEventListener(){}},
+        ContextMenu:{Item:class{constructor(l,send,can){window.send=send;window.can=can}register(){}}},
+        showNotification:console.log
+      };
+      document.querySelector('textarea').ondrop=e=>window.uri=e.dataTransfer.getData('text/uri-list');
+    }""", [track, album])
+    for _ in range(2):
+        page.add_script_tag(path=manifest["main"])
+    page.wait_for_selector(".sfn-row")
+    assert page.locator(".sfn-row").count() == 1
+    for cls, path in [("row", "track/" + track), ("page", "album/" + album),
+                      ("player", "track/" + track), ("card", "album/" + album)]:
+        button = page.locator(".sfn-" + cls)
+        button.click()
+        page.wait_for_function("async url => (await navigator.clipboard.readText()) === url", arg=base + path)
+        field = page.locator("textarea")
+        field.fill("")
+        button.drag_to(field)
+        assert field.input_value() == page.evaluate("window.uri") == base + path
+        print("Clipboard and drag OK", cls, path)
+    page.evaluate("""id => {
+      Spicetify.Platform.ClipboardAPI={copy: u => window.copied=u};
+      document.querySelector('[data-testid=tracklist-row] a').href='/track/'+id;
+      Spicetify.Platform.History.location.pathname='/collection/tracks';
+      navigate();
+    }""", album)
+    page.locator(".sfn-row").click()
+    assert page.evaluate("window.copied") == base + "track/" + album
+    page.wait_for_selector(".sfn-page", state="detached")
+    assert page.evaluate("id=>can(['spotify:album:'+id])", album)
+    assert not page.evaluate("id=>can(['spotify:episode:'+id])", track)
+    page.evaluate("id=>send(['spotify:album:'+id])", album)
+    assert page.evaluate("window.copied") == base + "album/" + album
+    assert not errors, errors
+    assert not requests, requests
+    browser.close()
