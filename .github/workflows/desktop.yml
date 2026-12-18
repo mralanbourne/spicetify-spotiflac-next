@@ -1,0 +1,33 @@
+name: Desktop integration
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xdotool openbox
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/windows.ps1
+      - if: runner.os == 'macOS'
+        run: python tests/mac.py
+      - if: runner.os != 'Linux'
+        run: python tests/desktop.py
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a sh -c 'openbox & sleep 1; python tests/desktop.py'
