@@ -1,0 +1,12 @@
+[Unit]
+Description=Spicetify to SpotiFLAC Next Local Bridge
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/spotiflac-bridge
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

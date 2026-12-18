@@ -1,0 +1,9 @@
+{
+  "name": "SpotiFLAC Next Launcher",
+  "description": "Open tracks and full albums in SpotiFLAC Next with a local bridge, or copy their links without setup.",
+  "preview": "preview.png",
+  "main": "spotiflac-next.js",
+  "readme": "README.md",
+  "authors": [{"name": "mralanbourne", "url": "https://github.com/mralanbourne"}],
+  "tags": ["spotiflac", "spotbye", "albums"]
+}
