@@ -307,4 +307,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 47291), Handler).serve_forever()
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", 47291), Handler)
+    except OSError as err:
+        print(f"Cannot start bridge. Is another copy running? {err}", file=sys.stderr)
+        sys.exit(1)
+    print("SpotiFLAC Next Launcher is ready at http://127.0.0.1:47291/health", flush=True)
+    print("Open Spotify and click the waveform. Leave this window open. Ctrl+C stops the bridge.", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

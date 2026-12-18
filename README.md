@@ -2,9 +2,16 @@
 
 Open the exact track or full album from Spotify Desktop in [SpotiFLAC Next](https://github.com/spotbye/SpotiFLAC-Next) (SpotBye). This community extension sends a Spotify URL. It never clicks Download.
 
-![SpotiFLAC Next Launcher icon](preview.png)
+## Quick start
 
-## Install
+In Marketplace choose **Extensions → Newest**, then search for **SpotiFLAC Next Launcher**. Install it and reload Spotify. For one-click opening, get the [desktop helper](https://github.com/mralanbourne/spicetify-spotiflac-next/releases/latest) for your system or run the included Python source.
+
+1. Extract the ZIP. Start **SpotiFLAC-Bridge.exe** on Windows or **SpotiFLAC-Bridge** on macOS and Linux. Keep its terminal open while using Spotify. The helper is unsigned. If your system blocks it, use the Python instructions below.
+2. Launch SpotBye, complete its setup and return to Spotify.
+3. Click the waveform next to a track. Click the larger waveform on an album page to open the full album. If a browser permission prompt appears, local network access is needed to reach the helper.
+4. Check [local bridge status](http://127.0.0.1:47291/health) if the link is copied instead. A running helper reports `"ok": true`.
+
+## Manual installation and copy mode
 
 1. Install **SpotiFLAC Next Launcher** in Spicetify Marketplace. Alternatively place `spotiflac-next.js` in your Spicetify Extensions directory, then run `spicetify config extensions spotiflac-next.js` and `spicetify apply`. Choose one installation method.
 2. Click the waveform beside a song, in the player, or in the album toolbar. The context menu works too. **Shift-click** always copies the URL.
@@ -22,7 +29,7 @@ Install SpotBye separately, finish setup, and open it once. Run the bridge as yo
 | macOS | `python3 bridge.py` | Experimental. Requires a compatible app bundle, System Events and Accessibility permission for the launcher. Set SPOTIFLAC_MOD=ctrl if the app uses Control+L instead of Command+L. |
 | Other desktops, including other Wayland compositors | `python3 bridge.py` | Set SPOTIFLAC_HANDLER to an executable that accepts one Spotify URL. Otherwise use copy mode. |
 
-The experimental adapters have routing tests only. Actual app availability, process names and shortcuts may vary. Direct opening focuses SpotBye and simulates keyboard input. Keep it in the foreground until the URL appears. A successful response means input was sent. The bridge cannot verify the result inside SpotBye.
+The [integration tests](https://github.com/mralanbourne/spicetify-spotiflac-next/actions) use simulated Spotify rows in Chromium. Windows and X11 use native test windows. macOS compiles the AppleScript and tests a separate URL receiver. These tests do not include the proprietary SpotBye client. Actual app availability, process names and shortcuts may vary. Direct opening focuses SpotBye and simulates keyboard input. Keep it in the foreground until the URL appears. A successful response means input was sent. The bridge cannot verify the result inside SpotBye.
 
 ### Optional Niri autostart
 

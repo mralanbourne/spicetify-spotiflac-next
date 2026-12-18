@@ -30,9 +30,12 @@ else:
     env.pop("WAYLAND_DISPLAY", None)
     receiver = subprocess.Popen([sys.executable, "tests/linux.py"], env=env)
 
-service = subprocess.Popen([sys.executable, "bridge.py"], env=env)
+binary = root / "dist" / ("SpotiFLAC-Bridge.exe" if sys.platform == "win32" else "SpotiFLAC-Bridge")
+command = [str(binary)] if os.getenv("TEST_PACKAGED") else [sys.executable, "bridge.py"]
+print("Testing", command)
+service = subprocess.Popen(command, env=env)
 try:
-    for _ in range(50):
+    for _ in range(150):
         if service.poll() is not None:
             raise RuntimeError("bridge stopped")
         try:
