@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#521732"/><stop offset="1" stop-color="#10121b"/></linearGradient>
+<linearGradient id="icon" x2=".8" y2="1"><stop stop-color="#ffc191"/><stop offset=".5" stop-color="#ff7891"/><stop offset="1" stop-color="#f84581"/></linearGradient>
+</defs>
+<rect width="720" height="720" fill="url(#bg)"/>
+<circle cx="360" cy="275" r="205" fill="#240e20" fill-opacity=".72"/>
+<path transform="translate(198 113) scale(13.5)" d="M2 11v4m4-8v12m4-16v18m4-9v5m2-14h6v6m0-6-6 6" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="url(#icon)"/>
+<g font-family="Inter,sans-serif" fill="#fff" text-anchor="middle">
+<text x="360" y="575" font-size="68" font-weight="800" letter-spacing="-2">SpotiFLAC Next</text>
+<text x="360" y="645" font-size="41" fill="#ffabbf" font-weight="500">Tracks &amp; albums</text>
+</g></svg>

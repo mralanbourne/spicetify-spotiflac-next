@@ -181,7 +181,7 @@ $h = $p.MainWindowHandle
 if ([Window]::IsIconic($h)) { [void][Window]::ShowWindowAsync($h, 9) }
 [void][Window]::SetForegroundWindow($h)
 $target = $env:SFN_LINK -creplace '([A-Z])', '+$1'
-foreach ($keys in @('^l','^a',$target,'{ENTER}')) {
+foreach ($keys in @('^l','^a','{HOME}','+{END}',$target,'{ENTER}')) {
     Start-Sleep -Milliseconds 200
     if ([Window]::GetForegroundWindow() -ne $h) { throw 'Focus lost' }
     [System.Windows.Forms.SendKeys]::SendWait($keys)

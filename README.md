@@ -2,7 +2,7 @@
 
 Open the exact track or full album from Spotify Desktop in [SpotiFLAC Next](https://github.com/spotbye/SpotiFLAC-Next) (SpotBye). This community extension sends a Spotify URL. It never clicks Download.
 
-![Illustration of the album and track controls](preview.png)
+![SpotiFLAC Next Launcher icon](preview.png)
 
 ## Install
 
