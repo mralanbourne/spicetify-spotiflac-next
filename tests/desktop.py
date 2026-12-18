@@ -51,6 +51,8 @@ try:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("TEST_CHROME") or None)
         page = browser.new_page()
+        # Model the desktop client allowing local links, scoped to this disposable page.
+        page.context.grant_permissions(["local-network-access"], origin="https://xpui.app.spotify.com")
         page.on("console", lambda msg: print(msg.text))
         page.on("pageerror", lambda err: print(err))
         page.route("https://xpui.app.spotify.com/**", lambda route: route.fulfill(
