@@ -64,6 +64,26 @@ with sync_playwright() as pw:
     assert not page.evaluate("id=>can(['spotify:episode:'+id])", track)
     page.evaluate("id=>send(['spotify:album:'+id])", album)
     assert page.evaluate("window.copied") == base + "album/" + album
+    # Spotify can expose a clipboard adapter that rejects an operation.
+    # A user-initiated activation must still work via Chromium's clipboard.
+    page.evaluate("""() => {
+      Spicetify.Platform.ClipboardAPI.copy = async () => { throw Error('unavailable') };
+      window.rowClicks = 0;
+      document.querySelector('[data-testid=tracklist-row]').onclick = () => window.rowClicks++;
+    }""")
+    page.locator(".sfn-row").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("async url => (await navigator.clipboard.readText()) === url", arg=base + "track/" + album)
+    assert page.evaluate("window.rowClicks") == 0
+    # React-backed album rows can lack a title anchor altogether.
+    page.evaluate("""id => {
+      const row = document.querySelector('[data-testid=tracklist-row]');
+      row.querySelector('a').remove();
+      row.__reactFiber$test = {memoizedProps: {track: {uri: 'spotify:track:' + id}}};
+    }""", track)
+    page.locator(".sfn-row").click()
+    page.wait_for_function("async url => (await navigator.clipboard.readText()) === url", arg=base + "track/" + track)
+    print("Keyboard, clipboard fallback and React row OK")
     assert not errors, errors
     assert not requests, requests
     browser.close()
